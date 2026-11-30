@@ -2,7 +2,7 @@ import osm_fix
 import tkinter as tk
 from tkinter import ttk, simpledialog
 import os, glob, csv, sqlite3, time, socket, threading, random, json
-from datetime import datetime
+from datetime import datetime, timedelta
 from tkintermapview import TkinterMapView
 from geopy.geocoders import ArcGIS
 
@@ -485,8 +485,11 @@ class RadioMapApp:
         self.lbl_date_desc = tk.Label(ctrl);
         self.lbl_date_desc.grid(row=0, column=0)
 
-        self.ent_date = tk.Entry(ctrl, width=10); 
-        self.ent_date.insert(0, "15.10.");
+        self.ent_date = tk.Entry(ctrl, width=10);
+        # alt: self.ent_date.insert(0, "15.10.");
+        # Startdatum = Systemdatum (nur Tag.Monat); 29.02. -> 28.02., da intern mit Nicht-Schaltjahr 1975 gerechnet wird
+        _now = datetime.now()
+        self.ent_date.insert(0, "28.02." if (_now.month, _now.day) == (2, 29) else _now.strftime("%d.%m."));
         self.ent_date.grid(row=0, column=1)
 
         self.lbl_time_desc = tk.Label(ctrl); self.lbl_time_desc.grid(row=0, column=2)
@@ -639,8 +642,10 @@ class RadioMapApp:
                         self._realtime_hours_precise = current_slider
 
                     # Exakt eine Minute (1/60 Stunde) auf den präzisen, ungerundeten Wert addieren
-                    self._realtime_hours_precise = (self._realtime_hours_precise + (1/60)) % 24
+                    _prev = self._realtime_hours_precise
+                    self._realtime_hours_precise = (_prev + (1/60)) % 24
                     nv = self._realtime_hours_precise
+                    if nv < _prev: self.advance_day()   # Mitternacht -> naechster Tag
 
                     # Slider und Label aktualisieren
                     self.time_slider.set(nv)
@@ -673,11 +678,22 @@ class RadioMapApp:
 
     def fast_tick(self):
         if self.is_fast_running and self.sim_win.winfo_exists():
-            nv = (float(self.time_slider.get()) + (1/60)) % 24
+            _prev = float(self.time_slider.get())
+            nv = (_prev + (1/60)) % 24
+            if nv < _prev: self.advance_day()   # Mitternacht -> naechster Tag
             self.time_slider.set(nv);
             self.update_time_label(nv);
             self.run_simulation(True)
             self.root.after(1000, self.fast_tick)
+
+    def advance_day(self):
+        """Datum im Eingabefeld um einen Tag erhoehen (Jahr 1975 intern, daher kein 29.02.)."""
+        raw = self.ent_date.get().strip().rstrip('.')
+        if len(raw.split('.')) == 2: raw += ".1975"
+        try: d = datetime.strptime(raw, "%d.%m.%Y") + timedelta(days=1)
+        except ValueError: return
+        self.ent_date.delete(0, tk.END)
+        self.ent_date.insert(0, d.strftime("%d.%m."))
 
     def update_time_label(self, val):
         v = float(val); self.lbl_time_val.config(text=f"{int(v):02d}:{int((v*60)%60):02d}")
