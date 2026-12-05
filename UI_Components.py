@@ -109,6 +109,17 @@ LANGUAGES = {
     }
 }
 
+# Titel der Bedienrahmen im Simulationsfenster
+FRAME_STRINGS = {
+    "DE": {"fr_time": "Simulationszeit", "fr_rx": "Empfänger", "fr_src": "Senderlandschaft & Modell", "fr_out": "Modulator-Ausgabe"},
+    "EN": {"fr_time": "Simulation time", "fr_rx": "Receiver", "fr_src": "Transmitters & model", "fr_out": "Modulator output"},
+    "FR": {"fr_time": "Temps de simulation", "fr_rx": "Récepteur", "fr_src": "Émetteurs et modèle", "fr_out": "Sortie modulateur"},
+    "IT": {"fr_time": "Tempo di simulazione", "fr_rx": "Ricevitore", "fr_src": "Trasmettitori e modello", "fr_out": "Uscita modulatore"},
+    "JP": {"fr_time": "シミュレーション時刻", "fr_rx": "受信機", "fr_src": "送信所とモデル", "fr_out": "変調器出力"},
+}
+for _code, _strings in FRAME_STRINGS.items():
+    if _code in LANGUAGES: LANGUAGES[_code].update(_strings)
+
 # Texte des optionalen Rauschteppichs in die Sprachtabellen einhaengen
 for _code, _strings in NOISE_STRINGS.items():
     if _code in LANGUAGES: LANGUAGES[_code].update(_strings)
@@ -386,6 +397,8 @@ class RadioMapApp:
         # UI-Updates im Simulationsfenster
         #self.root.title(T["title"]); self.sim_win.title(T["title"])
         self.update_window_titles()
+        self.frm_time.config(text=T["fr_time"]); self.frm_rx.config(text=T["fr_rx"])
+        self.frm_src.config(text=T["fr_src"]); self.frm_out.config(text=T["fr_out"])
         self.lbl_date_desc.config(text=T["date"]); self.lbl_time_desc.config(text=T["time"])
         self.lbl_scene_desc.config(text=T["tx_scene"])
         self.lbl_model_desc.config(text=T["pm_model"]); self.lbl_gm_desc.config(text=T["gm_label"])
@@ -494,100 +507,113 @@ class RadioMapApp:
         self.sim_win.geometry("1200x860")
 
         ctrl = tk.Frame(self.sim_win, pady=10); ctrl.pack(fill="x")
+        ctrl.columnconfigure(0, weight=1, uniform="grp"); ctrl.columnconfigure(1, weight=1, uniform="grp")
 
+        # --- VIER THEMEN-RAHMEN (Titel werden in change_language gesetzt) ---
+        #   Simulationszeit | Empfänger
+        #   Senderlandschaft & Modell | Modulator-Ausgabe
+        #   Hintergrundrauschen (eigener Rahmen in Noise_Engine, volle Breite)
+        def _group(r, c):
+            f = tk.LabelFrame(ctrl, padx=6, pady=4); f.grid(row=r, column=c, sticky="nsew", padx=10, pady=(0, 6)); return f
+        self.frm_time = _group(0, 0); self.frm_rx = _group(0, 1)
+        self.frm_src = _group(1, 0);  self.frm_out = _group(1, 1)
+
+        # ---------------- Rahmen "Simulationszeit" ----------------
         # UI Elemente für Lokalisation als Instanzvariablen
-        self.lbl_date_desc = tk.Label(ctrl);
-        self.lbl_date_desc.grid(row=0, column=0)
+        ft = self.frm_time
+        self.lbl_date_desc = tk.Label(ft)
+        self.lbl_date_desc.grid(row=0, column=0, sticky="e")
 
-        self.ent_date = tk.Entry(ctrl, width=10);
+        self.ent_date = tk.Entry(ft, width=10)
         # alt: self.ent_date.insert(0, "15.10.");
         # Startdatum = Systemdatum (nur Tag.Monat); 29.02. -> 28.02., da intern mit Nicht-Schaltjahr 1975 gerechnet wird
         _now = datetime.now()
-        self.ent_date.insert(0, "28.02." if (_now.month, _now.day) == (2, 29) else _now.strftime("%d.%m."));
-        self.ent_date.grid(row=0, column=1)
+        self.ent_date.insert(0, "28.02." if (_now.month, _now.day) == (2, 29) else _now.strftime("%d.%m."))
+        self.ent_date.grid(row=0, column=1, padx=3)
 
-        self.lbl_time_desc = tk.Label(ctrl); self.lbl_time_desc.grid(row=0, column=2)
-        self.lbl_time_val = tk.Label(ctrl, text="12:00", font=("Arial", 10, "bold"), width=6);
+        self.lbl_time_desc = tk.Label(ft); self.lbl_time_desc.grid(row=0, column=2, padx=(10, 0))
+        self.lbl_time_val = tk.Label(ft, text="12:00", font=("Arial", 10, "bold"), width=6)
         self.lbl_time_val.grid(row=0, column=3)
 
-        self.time_slider = tk.Scale(ctrl, from_=0, to=23.99, resolution=0.01, orient="horizontal", length=200, showvalue=0, command=self.update_time_label)
-        self.time_slider.set(12.0); self.time_slider.grid(row=0, column=4);
+        self.time_slider = tk.Scale(ft, from_=0, to=23.99, resolution=0.01, orient="horizontal", length=160, showvalue=0, command=self.update_time_label)
+        self.time_slider.set(12.0); self.time_slider.grid(row=0, column=4)
         self.time_slider.bind("<ButtonRelease-1>", lambda e: self.run_simulation())
 
+        self.lbl_sun = tk.Label(ft, font=("Arial", 10)); self.lbl_sun.grid(row=1, column=0, columnspan=5, sticky="w", pady=2)
+
         # Realtime Button
-        self.btn_realtime = tk.Button(ctrl, command=self.toggle_realtime, width=14);
-        self.btn_realtime.grid(row=0, column=6)
- 
+        self.btn_realtime = tk.Button(ft, command=self.toggle_realtime, width=14)
+        self.btn_realtime.grid(row=2, column=0, columnspan=2, sticky="w", pady=(2, 0))
+
         # Fast-Forward Button
-        self.btn_fast = tk.Button(ctrl, command=self.toggle_fastforward, width=14);
-        self.btn_fast.grid(row=0, column=7)
+        self.btn_fast = tk.Button(ft, command=self.toggle_fastforward, width=14)
+        self.btn_fast.grid(row=2, column=2, columnspan=3, sticky="w", padx=(10, 0), pady=(2, 0))
 
-        self.lbl_sens_desc = tk.Label(ctrl); 
-        self.lbl_sens_desc.grid(row=1, column=2)
+        # ---------------- Rahmen "Empfänger" (Antenne + Schwelle) ----------------
+        fr = self.frm_rx
+        self.btn_load_ant = tk.Button(fr, text="📡 Antenne laden...", command=self.load_antenna_dialog, width=22)
+        self.btn_load_ant.grid(row=0, column=0, sticky="ew", pady=2)
 
-        self.sens_slider = tk.Scale(ctrl, from_=10, to=90, orient="horizontal", length=200);
-        self.sens_slider.set(44);
-        self.sens_slider.grid(row=1, column=4);
+        self.btn_clear_ant = tk.Button(fr, text="❌", command=self.clear_antenna, state="disabled", width=3, fg="red")
+        self.btn_clear_ant.grid(row=0, column=1, padx=4, pady=2)
+
+        self.lbl_ant_status = tk.Label(fr, text="Rundstrahler (Omni)", fg="grey")
+        self.lbl_ant_status.grid(row=0, column=2, sticky="w", padx=5)
+
+        self.lbl_ant_dir = tk.Label(fr, text="Ausrichtung RX-Antenne:")
+        self.lbl_ant_dir.grid(row=1, column=0, sticky="e")
+
+        self.sl_ant_dir = tk.Scale(fr, from_=0, to=359, orient="horizontal", length=200, state="disabled", command=self.update_antenna_heading)
+        self.sl_ant_dir.set(0)
+        self.sl_ant_dir.grid(row=1, column=1, columnspan=2, sticky="w")
+
+        self.lbl_sens_desc = tk.Label(fr)
+        self.lbl_sens_desc.grid(row=2, column=0, sticky="e")
+
+        self.sens_slider = tk.Scale(fr, from_=10, to=90, orient="horizontal", length=200)
+        self.sens_slider.set(44)
+        self.sens_slider.grid(row=2, column=1, columnspan=2, sticky="w")
         self.sens_slider.bind("<ButtonRelease-1>", lambda e: self.run_simulation())
 
-        self.lbl_sun = tk.Label(ctrl, font=("Arial", 10)); self.lbl_sun.grid(row=1, column=0, columnspan=2)
-
-        # --- SENDERLANDSCHAFT (Unterordner von tx_sites) ---
-        scene_frame = tk.Frame(ctrl); scene_frame.grid(row=3, column=0, columnspan=5, sticky="w", padx=10, pady=(0, 5))
-        self.lbl_scene_desc = tk.Label(scene_frame); self.lbl_scene_desc.pack(side="left")
-        self.cmb_scene = ttk.Combobox(scene_frame, state="readonly", width=24)
-        self.cmb_scene.pack(side="left", padx=3)
+        # ---------------- Rahmen "Senderlandschaft & Modell" ----------------
+        fs_ = self.frm_src
+        self.lbl_scene_desc = tk.Label(fs_); self.lbl_scene_desc.grid(row=0, column=0, sticky="e")
+        self.cmb_scene = ttk.Combobox(fs_, state="readonly", width=24)
+        self.cmb_scene.grid(row=0, column=1, padx=3, pady=2)
         self.cmb_scene.bind("<<ComboboxSelected>>", lambda e: self.load_scene(self.cmb_scene.get()))
-        self.btn_scene_reload = tk.Button(scene_frame, text="⟳", command=lambda: self.refresh_scenes(load=True), width=2)
-        self.btn_scene_reload.pack(side="left")
-        self.lbl_scene_status = tk.Label(scene_frame, fg="grey"); self.lbl_scene_status.pack(side="left", padx=4)
+        self.btn_scene_reload = tk.Button(fs_, text="⟳", command=lambda: self.refresh_scenes(load=True), width=2)
+        self.btn_scene_reload.grid(row=0, column=2)
+        self.lbl_scene_status = tk.Label(fs_, fg="grey"); self.lbl_scene_status.grid(row=0, column=3, sticky="w", padx=4)
 
-        # --- AUSBREITUNGSMODELL + GAIN-MODUS (Zeile 4) ---
+        # --- AUSBREITUNGSMODELL ---
         cfg = self.load_config()
-        model_frame = tk.Frame(ctrl); model_frame.grid(row=4, column=0, columnspan=7, sticky="w", padx=10, pady=(0, 5))
-        self.lbl_model_desc = tk.Label(model_frame); self.lbl_model_desc.pack(side="left")
+        self.lbl_model_desc = tk.Label(fs_); self.lbl_model_desc.grid(row=1, column=0, sticky="e")
         models = available_models()
-        self.cmb_model = ttk.Combobox(model_frame, state="readonly", width=34, values=models)
+        self.cmb_model = ttk.Combobox(fs_, state="readonly", width=30, values=models)
         start_model = cfg.get("prop_model") if cfg.get("prop_model") in models else models[0]
         self.cmb_model.set(start_model); self.prop_engine.set_model(start_model)
-        self.cmb_model.pack(side="left", padx=3)
+        self.cmb_model.grid(row=1, column=1, columnspan=3, sticky="w", padx=3, pady=2)
         self.cmb_model.bind("<<ComboboxSelected>>", self.on_model_change)
 
+        # ---------------- Rahmen "Modulator-Ausgabe" (Gain-Modus + Fenster) ----------------
+        fo = self.frm_out
         self.gain_mode = cfg.get("gain_mode", "compat") if cfg.get("gain_mode") in ("compat", "physical") else "compat"
         # Fenster > 32 dB schneidet am Modulator die Modulationstiefe schwacher Sender ab
         # (total_gain_int = (int)(agc * gain * 64) wird 0).
         try: self.gain_window = max(20, min(32, int(cfg.get("gain_window", 28))))
         except (TypeError, ValueError): self.gain_window = 28
-        self.lbl_gm_desc = tk.Label(model_frame); self.lbl_gm_desc.pack(side="left", padx=(15, 0))
-        self.cmb_gain_mode = ttk.Combobox(model_frame, state="readonly", width=24)
-        self.cmb_gain_mode.pack(side="left", padx=3)
+        self.lbl_gm_desc = tk.Label(fo); self.lbl_gm_desc.grid(row=0, column=0, sticky="e")
+        self.cmb_gain_mode = ttk.Combobox(fo, state="readonly", width=24)
+        self.cmb_gain_mode.grid(row=0, column=1, sticky="w", padx=3, pady=2)
         self.cmb_gain_mode.bind("<<ComboboxSelected>>", self.on_gain_mode_change)
-        self.lbl_gm_win = tk.Label(model_frame); self.lbl_gm_win.pack(side="left", padx=(10, 0))
-        self.sl_gain_win = tk.Scale(model_frame, from_=20, to=32, orient="horizontal", length=110, showvalue=1)
-        self.sl_gain_win.set(self.gain_window); self.sl_gain_win.pack(side="left")
+        self.lbl_gm_win = tk.Label(fo); self.lbl_gm_win.grid(row=1, column=0, sticky="e")
+        self.sl_gain_win = tk.Scale(fo, from_=20, to=32, orient="horizontal", length=160, showvalue=1)
+        self.sl_gain_win.set(self.gain_window); self.sl_gain_win.grid(row=1, column=1, sticky="w")
         self.sl_gain_win.bind("<ButtonRelease-1>", self.on_gain_window_change)
         self.sl_gain_win.config(state="normal" if self.gain_mode == "physical" else "disabled")
 
-        # --- OPTIONALER RAUSCHTEPPICH (Zeile 5, Standard: aus) ---
-        self.noise_engine.build_ui(ctrl, row=5)
-
-        # --- ANTENNEN STEUERUNG (Row 2) ---
-        # Wir trennen Spalte 0 und 1 für den Lade- und Löschbutton auf
-        self.btn_load_ant = tk.Button(ctrl, text="📡 Antenne laden...", command=self.load_antenna_dialog, width=25)
-        self.btn_load_ant.grid(row=2, column=0, pady=5, padx=10, sticky="ew")
-
-        self.btn_clear_ant = tk.Button(ctrl, text="❌", command=self.clear_antenna, state="disabled", width=3, fg="red")
-        self.btn_clear_ant.grid(row=2, column=1, pady=5, padx=2)
-
-        self.lbl_ant_status = tk.Label(ctrl, text="Rundstrahler (Omni)", fg="grey")
-        self.lbl_ant_status.grid(row=2, column=2, columnspan=2, sticky="w", padx=5)
-
-        self.lbl_ant_dir = tk.Label(ctrl, text="Ausrichtung RX-Antenne:")
-        self.lbl_ant_dir.grid(row=2, column=4, sticky="e")
-
-        self.sl_ant_dir = tk.Scale(ctrl, from_=0, to=359, orient="horizontal", length=200, state="disabled", command=self.update_antenna_heading)
-        self.sl_ant_dir.set(0)
-        self.sl_ant_dir.grid(row=2, column=5, columnspan=2)
+        # ---------------- Rahmen "Hintergrundrauschen" (volle Breite, Standard: aus) ----------------
+        self.noise_engine.build_ui(ctrl, row=2)
 
         # --- EIGENES KIND-FENSTER FÜR STORM PANEL ---
         #self.btn_toggle_storm = tk.Button(self.sim_win, text="⛈ Sferics Fenster öffnen", command=self.toggle_storm_panel, bg="#d5dbdb")
