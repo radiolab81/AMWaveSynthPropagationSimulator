@@ -57,11 +57,18 @@ class PropagationEngine:
 
             self.model.prepare(SimContext(u_lat, u_lon, n_day, time_h, alt_rx))
 
+            # Optionaler Rauschteppich: Kontext (Zeit/Sonnenhoehe) weiterreichen; ohne Aktivierung wirkungslos
+            noise = getattr(self.app, 'noise_engine', None)
+            if noise: noise.set_context(u_lat, u_lon, n_day, time_h, alt_rx)
+
         except Exception as e: 
             print(f"Sim Error: {e}")
             return
 
         res_list = []; sens = self.app.sens_slider.get()
+
+        # Schwelle: Schieberegler (Standard); nur bei aktivem Rauschteppich + 'Schwelle aus Rauschen' abgeleitet
+        if noise: sens = noise.effective_sens(sens)
         
         for marker in self.app.map_widget.canvas_marker_list:
             d = getattr(marker, 'data', None)

@@ -10,6 +10,7 @@ from geopy.geocoders import ArcGIS
 from Propagation_Engine import PropagationEngine
 from propagation_models import available_models
 from Storm_Simulation import StormEngine
+from Noise_Engine import NoiseEngine, NOISE_STRINGS
 
 # Import der RX-Antennencharakteristik
 from tkinter import filedialog
@@ -108,6 +109,10 @@ LANGUAGES = {
     }
 }
 
+# Texte des optionalen Rauschteppichs in die Sprachtabellen einhaengen
+for _code, _strings in NOISE_STRINGS.items():
+    if _code in LANGUAGES: LANGUAGES[_code].update(_strings)
+
 class RadioMapApp:
     def __init__(self, root):
         self.root = root
@@ -118,6 +123,8 @@ class RadioMapApp:
         self.prop_engine = PropagationEngine(self)
         self.storm_engine = StormEngine(self)
         self.antenna_engine = AntennaEngine(self)
+        self.noise_engine = NoiseEngine(self)   # optional, Standard: aus
+        self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         # UDP Setup für externen Modulator (Gain & Sferics Split)
         #self.udp_ip = "127.0.0.1"; self.udp_port_gain = 8888; self.udp_port_sferics = 8889
@@ -436,6 +443,7 @@ class RadioMapApp:
         # Marker-Text anpassen        
         if self.receiver_marker: self.receiver_marker.set_text(T["rec_marker"])
 
+        self.noise_engine.apply_language(T)
         self.run_simulation()
 
     # --- AUSBREITUNGSMODELL / GAIN-MODUS (Umschalten zur Laufzeit, kein Neustart noetig) ---
@@ -455,6 +463,12 @@ class RadioMapApp:
         self.gain_window = int(self.sl_gain_win.get())
         self.save_config(gain_window=self.gain_window)
         self.run_simulation(True)
+
+    def on_close(self):
+        """Beim Beenden einen evtl. aktiven Rauschteppich im Modulator abschalten."""
+        try: self.noise_engine.shutdown()
+        except Exception: pass
+        self.root.destroy()
 
     # --- WRAPPER FÜR ENGINES ---
     def run_simulation(self, send_udp=False): self.prop_engine.run_simulation(send_udp)
@@ -553,6 +567,9 @@ class RadioMapApp:
         self.sl_gain_win.set(self.gain_window); self.sl_gain_win.pack(side="left")
         self.sl_gain_win.bind("<ButtonRelease-1>", self.on_gain_window_change)
         self.sl_gain_win.config(state="normal" if self.gain_mode == "physical" else "disabled")
+
+        # --- OPTIONALER RAUSCHTEPPICH (Zeile 5, Standard: aus) ---
+        self.noise_engine.build_ui(ctrl, row=5)
 
         # --- ANTENNEN STEUERUNG (Row 2) ---
         # Wir trennen Spalte 0 und 1 für den Lade- und Löschbutton auf

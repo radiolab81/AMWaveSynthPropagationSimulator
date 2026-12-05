@@ -114,6 +114,17 @@ see: https://github.com/radiolab81/AMWaveSynthPropagationSimulator/tree/main/plu
  
 - more to come
 
+### 🌫️ Optional background noise (noise floor)
+
+The AMWaveSynth modulators can add a Gaussian noise floor over the whole band (UDP 8890). The simulator can drive it
+consistently with its own field strengths: the noise level is derived from ITU-R P.372 (man-made noise for a site you pick:
+city / residential / rural / quiet rural, plus atmospheric noise) and calibrated against the gain scale, so a station with
+field strength E ends up with C/N = E − En. Two modes: fixed scenario (site x time of day) or **coupled** to the simulated
+date, time and the sun's altitude at the receiver. Optionally the reception threshold can be derived from the noise.
+
+**It is off by default** - without ticking *Noise floor active* in the simulation window the simulator behaves exactly as
+before and sends nothing to port 8890. Requires gain mode *Physical*.
+
 ### 🗺️ Map tiles (OpenStreetMap & fallback)
 
 The maps are loaded from volunteer-run tile servers, so the simulator follows their usage
