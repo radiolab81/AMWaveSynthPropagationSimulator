@@ -121,7 +121,7 @@ class PropagationEngine:
                 
                 # --- UDP-VERSAND AN MODULATOR ---
                 if send_udp:
-                    freq_hz = int(r['f'] * 1000)
+                    freq_hz = int(round(r['f'] * 1000))   # round: int() schneidet z.B. 1024.003 kHz zu 1024002 Hz ab
                     now_active_stations.add(freq_hz)  # Im aktuellen Durchlauf als aktiv registrieren
                     
                     gain_norm = self.gain_from_level(r['now'], sens)

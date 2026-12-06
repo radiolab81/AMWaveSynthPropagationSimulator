@@ -808,7 +808,15 @@ class RadioMapApp:
         if v is not None: self.set_global_gain_value(v)
 
     def set_global_gain_value(self, val):
-        for f in range(100000, 1701000, 1000):
+        freqs = set(range(100000, 1701000, 1000))
+        # Zusätzlich die exakten Frequenzen der geladenen Sender: der Modulator ordnet nur auf <1 Hz genau zu,
+        # Sender mit Hz-Offset (z.B. 683.001 kHz zur Gleichkanal-Trennung) liegen nicht im kHz-Raster.
+        for m in self.map_widget.canvas_marker_list:
+            d = getattr(m, "data", None)
+            if isinstance(d, dict) and "freq" in d:
+                try: freqs.add(int(round(float(d["freq"]) * 1000)))
+                except (TypeError, ValueError): pass
+        for f in sorted(freqs):
             try: self.sock_gain.sendto(f"{f}:{round(float(val), 6)}".encode(), (self.udp_ip, self.udp_port_gain))
             except: pass
 
