@@ -2,6 +2,14 @@ import os, time, math, random, threading
 from PIL import Image, ImageTk
 
 SFERICS_LIFETIME = 120.0 # Die Zelle lebt 2 Stunden Simulationszeit
+KM_PER_DEG = 111.195     # km pro Breitengrad (Erdradius 6371 km)
+
+
+def distance_km(lat1, lon1, lat2, lon2):
+    """Grosskreis-Entfernung (Haversine), korrekt auch in Ost-West-Richtung und ueber die Datumsgrenze."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return 2.0 * 6371.0 * math.asin(min(1.0, math.sqrt(a)))
 
 class StormEngine:
     def __init__(self, app):
@@ -74,6 +82,28 @@ class StormEngine:
         for line in self.storm_vector: line.delete()
         self.storm_vector = []
 
+    def advance(self, dt_s, speed_kmh, heading_deg):
+        """Zelle um dt_s Simulationssekunden bewegen (Kompass-Kurs: 0 = Nord, 90 = Ost).
+
+        Ein Grad Laenge ist nur am Aequator so lang wie ein Grad Breite; die Ost-West-Komponente wird
+        deshalb durch cos(Breite) geteilt (wie bei der Darstellung in draw_storm_circle)."""
+        step_km = speed_kmh / 3600.0 * dt_s
+        rad = math.radians(heading_deg)
+        cos_lat = max(0.05, math.cos(math.radians(self.storm_pos[0])))   # Untergrenze: nahe den Polen nicht explodieren
+        lat = self.storm_pos[0] + math.cos(rad) * step_km / KM_PER_DEG
+        lon = self.storm_pos[1] + math.sin(rad) * step_km / (KM_PER_DEG * cos_lat)
+        self.storm_pos[0] = max(-89.0, min(89.0, lat))
+        self.storm_pos[1] = (lon + 180.0) % 360.0 - 180.0                # Datumsgrenze
+
+    def age(self, minutes=1.0):
+        """Lebensdauer um simulierte Minuten verringern, bei 0 abschalten (Icons/Pfeile werden gelöscht).
+
+        Wird von realtime_tick() und fast_tick() im Hauptthread aufgerufen, also immer genau dann,
+        wenn die Simulationsuhr um diese Minuten weiterläuft."""
+        if not self.storm_active: return
+        self.storm_life_minutes -= minutes
+        if self.storm_life_minutes <= 0: self.toggle_sferics()
+
     def run_engine(self):
         last_time = time.time()
         while self.storm_active:
@@ -87,11 +117,7 @@ class StormEngine:
             dt = real_dt * (60.0 if self.app.is_fast_running else 1.0)
         
             # 1. Bewegung (dt ist nun entweder 0.1s oder 6.0s effektiv)
-            speed_deg_s = (self.app.sl_sf_spd.get() / 3600.0) / 111.0
-            rad = math.radians(self.app.sl_sf_dir.get())
-
-            self.storm_pos[0] += math.cos(rad) * speed_deg_s * dt
-            self.storm_pos[1] += math.sin(rad) * speed_deg_s * dt
+            self.advance(dt, self.app.sl_sf_spd.get(), self.app.sl_sf_dir.get())
 
             # 2. Grafik-Update (bleibt bei realen 0.5s, sonst flimmert es)        
             if current_time - self.storm_last_ui_update > 0.5:
@@ -102,8 +128,8 @@ class StormEngine:
             # Optional: Blitze bei Fast-Forward seltener senden, da sie sonst alles fluten
             rate_limit = 0.05 if not self.app.is_fast_running else 0.01
 
-            dist_km = math.sqrt(((self.storm_pos[0]-self.app.receiver_coords[0])*111.0)**2 + 
-                               ((self.storm_pos[1]-self.app.receiver_coords[1])*85.0)**2)
+            dist_km = distance_km(self.storm_pos[0], self.storm_pos[1],
+                                  self.app.receiver_coords[0], self.app.receiver_coords[1])
         
             if random.random() < (self.app.sl_sf_rate.get() * rate_limit):
                 attenuation = 1.0 / (1.0 + (max(0, dist_km - 20) / 80.0)**2)

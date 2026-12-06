@@ -698,12 +698,8 @@ class RadioMapApp:
                     # Simulation neu berechnen
                     self.run_simulation(True)
 
-                     # GEWITTER-LEBENSDAUER REDUZIEREN
-                    if self.storm_engine.storm_active:
-                        self.storm_engine.storm_life_minutes -= 1.0
-                        #print("sferice_active_for: \n",self.storm_engine.storm_life_minutes)
-                        if self.storm_engine.storm_life_minutes <= 0: self.toggle_sferics() # Schaltet QRN aus und löscht Icons/Pfeile
-                        #print("⛈ Gewitter hat sich aufgelöst.")
+                    # GEWITTER-LEBENSDAUER REDUZIEREN (1 simulierte Minute; bei 0 schaltet die Zelle sich ab)
+                    self.storm_engine.age(1.0)
                 else:
                     # Initialisierung beim ersten Startlauf von Realtime
                     self._realtime_hours_precise = float(self.time_slider.get())
@@ -727,6 +723,7 @@ class RadioMapApp:
             self.time_slider.set(nv);
             self.update_time_label(nv);
             self.run_simulation(True)
+            self.storm_engine.age(1.0)      # 1 simulierte Minute pro Tick (vorher nur im Echtzeit-Modus)
             self.root.after(1000, self.fast_tick)
 
     def advance_day(self):
