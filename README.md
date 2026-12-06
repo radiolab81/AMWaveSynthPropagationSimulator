@@ -166,6 +166,9 @@ Map data © OpenStreetMap contributors (ODbL).
   
 `uv add -r requirements.txt`
 
+(All Python libraries - including `gpxpy`, `geopy` and `requests-cache` - are installed into the venv from `requirements.txt`; 
+the venv does not see system packages, so no `python3-*` apt packages are needed besides `python3-tk`.)
+
 `source .venv/bin/activate`
 
 - start application
@@ -177,7 +180,7 @@ in one go, simply
 ```console
 #!/bin/bash
 sudo apt update
-sudo apt install build-essential cmake git python3-tk python3-gpxpy python3-geopy
+sudo apt install build-essential cmake git python3-tk
 git clone https://github.com/radiolab81/AMWaveSynthPropagationSimulator
 sudo curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="/usr/local/bin" INSTALLER_NO_MODIFY_PATH=1 sudo -E sh
 cd AMWaveSynthPropagationSimulator
