@@ -67,8 +67,6 @@ LANGUAGES = {
         "sf_amp": "Puissance:", "sf_rate": "Fréquence:",
         "rx_ant_load" : "📡 Charger l'antenne RX...", "rx_ant_type" : "Omnidirectionnelle (Omni)", "rx_ant_dir" : "Alignement de l'antenne RX :",
         "net_menu": "Réseau", "net_change_ip": "Modifier l'IP cible...", "net_dlg_title": "Paramètres réseau",
-        "net_dlg_prompt": "Entrez l'adresse IP cible du modulateur :\n(Actuelle : {})", "net_err_title": "Erreur", "net_err_msg": "Adresse IP saisie invalide !",
-        "net_menu": "Réseau", "net_change_ip": "Modifier l'IP cible...", "net_dlg_title": "Paramètres réseau",
         "net_dlg_prompt": "Entrez l'adresse IP cible du modulateur :\n(Actuelle : {})", "net_err_title": "Erreur", "net_err_msg": "Adresse IP saisie invalide !"
 
     },
